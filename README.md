@@ -1,177 +1,228 @@
-# BrandSight AI — AI Search Intelligence & Brand Visibility Platform
+# BrandSight AI
 
-**BrandSight AI** is a B2B analytics platform for auditing how a target brand appears in collected AI-generated answers, benchmarking visibility against competitors, analyzing cited sources, identifying query-level visibility gaps, and generating evidence-linked Generative Engine Optimization (GEO) and Answer Engine Optimization (AEO) recommendations.
+**See how your brand shows up in AI answers—and where competitors are getting noticed instead.**
 
-> **Integrity principle:** BrandSight AI audits *collected* AI responses using transparent, documented formulas. It does not guarantee AI rankings, scrape platforms in violation of terms, or present `synthetic_demo` records as live observations.
+BrandSight AI is a small business-intelligence platform for auditing brand visibility in collected AI-generated responses. It helps a team understand whether a brand is mentioned or recommended, which competitors appear alongside it, what sources are cited, and where there may be opportunities to improve discoverability.
 
----
+The idea is straightforward: collect a defined set of AI answers, analyse them consistently, and turn the findings into practical actions. The platform is designed to make that process easier to inspect and explain.
 
-## Project Goals
-
-1. Measure whether a target brand is mentioned, recommended, compared, negatively mentioned, or absent across a defined sample of collected AI responses.
-2. Benchmark a target brand against 2–5 competitors across identical customer-intent queries.
-3. Surface query-level visibility gaps where competitors appear and the target brand does not.
-4. Extract and normalize URLs/domains actually cited in collected responses.
-5. Convert observed evidence into prioritized, reviewable GEO/AEO recommendations.
-6. Present findings through an interactive Streamlit dashboard, FastAPI backend, and exportable CSV/PDF audit reports.
+> **A note on the data:** BrandSight AI analyses responses that have already been collected. It does not currently monitor ChatGPT, Gemini, or Perplexity continuously, and it does not promise better rankings or citations. Demo records are labelled as synthetic so they are not mistaken for live observations.
 
 ---
 
-## Implemented Capabilities (MVP)
+## What you can do with it
 
-- Brand, alias, competitor, and audit management
-- Customer-intent query library across 6 intent categories
-- Manual AI response entry and validated CSV import/export (zero paid API requirement)
-- Brand/competitor detection and mention classification with human-review flags
-- Auditable visibility metrics engine with documented denominators and sample sizes
-- Competitor benchmarking and query-level gap analysis
-- Citation URL extraction and normalized domain intelligence
-- Evidence-linked GEO/AEO recommendation engine
-- FastAPI REST API with OpenAPI docs
-- 8-page Streamlit analytics dashboard
-- Client-ready CSV and PDF audit report exports
+- **Set up a brand audit** with a target brand, aliases, competitors, and a defined audit scope.
+- **Build a query set** around customer intent, including informational, comparison, recommendation, and transactional searches.
+- **Add AI responses** manually or import them from a validated CSV file.
+- **Review brand visibility** to see where the target brand and its competitors appear.
+- **Inspect citations** by extracting URLs found in the collected responses and grouping them by domain.
+- **Find visibility gaps** where competitors appear in the sample but the target brand does not.
+- **Review GEO/AEO suggestions** linked to the evidence in the audit.
+- **Export reports** as CSV files or an executive PDF.
 
----
+## Dashboard
 
-## Technology Stack
+The Streamlit dashboard is organised around the audit workflow:
 
-| Layer | Technology |
-| :--- | :--- |
-| Language | Python 3.11+ (verified on Python 3.13.5) |
-| Database & ORM | SQLite, SQLAlchemy 2.0, Alembic |
-| Backend API | FastAPI, Pydantic v2, Uvicorn |
-| Analytics & URL Parsing | Pandas, NumPy, `tldextract` |
-| Visualization & UI | Plotly, Streamlit |
-| Reporting | CSV (`csv`), multi-page PDF (`matplotlib.backends.backend_pdf`) |
-| Testing | Pytest, HTTPX |
+1. Executive Overview
+2. Brand Visibility
+3. AI Platform Comparison
+4. Competitor Intelligence
+5. Search Query Analysis
+6. Citation Intelligence
+7. GEO/AEO Recommendations
+8. Audit History and Data Quality
+
+The dashboard uses the same application services as the FastAPI backend, so the calculations and business rules are not separately reimplemented in the UI.
 
 ---
 
-## Project Structure
+## How the analysis works
 
-```text
-Brandsight.ai/
-├── app/
-│   ├── config.py           # Environment-driven settings (pydantic-settings)
-│   ├── main.py             # FastAPI application entry point & OpenAPI docs
-│   ├── db/                 # Engine, session management, DB init & demo seed
-│   ├── models/             # SQLAlchemy 2.0 ORM models (10 core tables)
-│   ├── schemas/            # Pydantic v2 validation & analytics schemas
-│   ├── services/           # Audit, query, response, detection, metrics, competitor, citation, recommendation & reporting services
-│   └── api/                # FastAPI REST routes & structured error handlers
-├── dashboard/
-│   ├── app.py              # Streamlit 8-page dashboard entry point
-│   ├── components/         # Shared layout, sidebar filters, provenance banners
-│   └── pages_views/        # 8 interactive Plotly analytics & setup pages
-├── data/                   # Local SQLite database directory (gitignored *.db)
-├── docs/                   # Architecture, data dictionary, metrics, API guide & trackers
-├── tests/                  # Pytest unit, API, AppTest, and clean-setup E2E tests
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
+Every audit is based on a defined set of collected responses. Brand and competitor mentions are detected using configured names and aliases. The detection logic distinguishes ordinary mentions, explicit recommendations, comparisons, and negative or cautionary references. Ambiguous matches can be sent for human review.
+
+The analytics layer calculates six measures:
+
+| Metric | What it tells you |
+|---|---|
+| Brand Mention Rate | Share of valid responses that mention the target brand |
+| Brand Recommendation Rate | Share of valid responses that explicitly recommend the target brand |
+| Competitor Mention Rate | Share of valid responses that mention each competitor |
+| Share of AI Voice | Target brand's share of response-level appearances across tracked entities |
+| Query Coverage | Share of queries with collected responses where the target brand appears |
+| Citation Frequency | Number of unique valid citations per collected response |
+
+Each metric includes its counting unit, numerator, denominator, and sample size. Results describe the collected sample—not every answer an AI platform might generate. Small samples and non-comparable data slices should be treated cautiously.
+
+## Data quality and transparency
+
+BrandSight AI keeps the origin of each response visible:
+
+- `manual` — entered by a user
+- `api` — collected through a configured provider integration
+- `synthetic_demo` — generated demo data for exploring the application
+
+The optional provider adapter is disabled by default. Manual entry and CSV import are available without paid API access. The project does not rely on unauthorised scraping.
+
+Citation analysis only extracts URLs present in the response text. A cited URL is evidence that it appeared in that response; it is not proof that the source caused an AI recommendation.
+
+---
+
+## Tech stack
+
+- **Language:** Python
+- **Backend:** FastAPI, Pydantic
+- **Database:** SQLite, SQLAlchemy
+- **Dashboard:** Streamlit
+- **Analytics:** Pandas, NumPy
+- **Charts:** Plotly
+- **Reports:** CSV and PDF
+- **Testing:** Pytest, HTTPX
+
+## Run it locally
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/PrinceNsut27/BrandSight-AI-.git
+cd BrandSight-AI-
+```
+
+### 2. Create and activate a virtual environment
+
+**Windows PowerShell**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure the environment
+
+Copy `.env.example` to `.env` and adjust values only if needed. The default setup uses a local SQLite database.
+
+**Windows PowerShell**
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS / Linux**
+```bash
+cp .env.example .env
+```
+
+### 5. Initialise the database
+
+```bash
+python -m app.db.init_db
+```
+
+To load the clearly labelled sample audit data as well:
+
+```bash
+python -m app.db.init_db --seed-demo
+```
+
+### 6. Start the Streamlit dashboard
+
+Run this command from the repository root:
+
+```bash
+streamlit run dashboard/app.py
+```
+
+### 7. (Optional) Start the FastAPI backend
+
+In a separate terminal:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The API documentation is available at `http://127.0.0.1:8000/docs`.
+
+### 8. Run the tests
+
+```bash
+pytest -v
 ```
 
 ---
 
-## Setup Instructions
+## Deploy the dashboard to Streamlit Community Cloud
 
-1. **Create and activate a virtual environment (recommended):**
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
+The dashboard entry point is:
 
-2. **Install dependencies:**
-   ```powershell
-   pip install -r requirements.txt
-   ```
+```text
+dashboard/app.py
+```
 
-3. **Configure environment variables:**
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-   By default, the app uses `sqlite:///./data/brandsight.db`.
+To publish it:
 
-4. **Initialize the SQLite database:**
-   ```powershell
-   python -m app.db.init_db
-   ```
-   To also load the explicitly labelled `synthetic_demo` dataset (safe and repeatable; never overwrites user audits):
-   ```powershell
-   python -m app.db.init_db --seed-demo
-   ```
+1. Push the project to GitHub.
+2. Open [Streamlit Community Cloud](https://share.streamlit.io/).
+3. Choose **Create app** and select the `PrinceNsut27/BrandSight-AI-` repository.
+4. Select the `main` branch.
+5. Set the **Main file path** to `dashboard/app.py`.
+6. Choose **Deploy**.
 
-5. **Run the FastAPI backend:**
-   ```powershell
-   uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-   ```
-   OpenAPI docs: `http://127.0.0.1:8000/docs`
-
-6. **Run the Streamlit dashboard:**
-   ```powershell
-   streamlit run dashboard/app.py
-   ```
-
-7. **Run automated tests:**
-   ```powershell
-   pytest -v
-   ```
+The project uses SQLite by default. On hosted deployments, local app storage may not be durable across restarts or rebuilds. Treat the hosted version as a demo unless you configure a persistent external database and appropriate storage. Do not add credentials or private data to the repository; use Streamlit's Secrets settings for any future integrations that require secrets.
 
 ---
 
-## Implementation Status
+## Project layout
 
-| Component | Status | Notes |
-| :--- | :--- | :--- |
-| Phase 1 — Repository inspection & plan (`T01`) | Complete | Local workspace & remote verified |
-| Phase 2 — Project scaffold & docs (`T02`, `T03`) | Complete | Modular layout, `.gitignore`, `.env.example`, `requirements.txt`, `docs/` |
-| Phase 3 — SQLite database & models (`T04`) | Complete | 10 SQLAlchemy 2.0 models, constraints, indexes, safe `init_db` & `--seed-demo`, unit tests |
-| Brand, competitor & audit CRUD (`T05`) | Complete | Pydantic v2 validation, URL/alias normalization, 2–5 competitor rules, safe archive |
-| Search query intelligence (`T06`) | Complete | 6 intent categories, search/filter, CSV import/export with row errors, 36 labelled demo queries |
-| Response collection & CSV import (`T07`) | Complete | Manual entry, CSV template & import summary, dedup policy, disabled API adapter interface |
-| Brand detection & classification (`T08`) | Complete | Alias word-boundary detection, 4 mention classes, ambiguity & human-review workflow |
-| Visibility metrics engine (`T09`) | Complete | All 6 metrics, filters, zero-denom handling, DB snapshots, hand-calculated tests |
-| Competitor intelligence (`T10`) | Complete | Presence matrix, benchmarks, platform/intent slices, visibility gaps, comparability warnings |
-| Citation intelligence (`T11`) | Complete | Strict URL extraction, offline domain normalization, dedup, inferred source types |
-| GEO/AEO recommendation engine (`T12`) | Complete | Evidence-linked generation, reference validation, review/edit/dismiss/CSV export |
-| FastAPI backend (`T13`) | Complete | Validated REST API, pagination, structured errors, OpenAPI docs (`docs/API_GUIDE.md`) |
-| Streamlit dashboard (`T14`) | Complete | 8-page Plotly dashboard (`streamlit run dashboard/app.py`) backed by service layer |
-| CSV/PDF reporting (`T15`) | Complete | 6 CSV exports + 4-page executive PDF audit report with synthetic-demo disclaimers |
-| Full QA & accuracy audit (`T16`–`T17`) | Complete | 39 automated unit/API/AppTest/integration tests passing; entity-scoped classification & filter audits verified |
-| GitHub release (`T18`) | Complete | Pushed verified MVP release to `main` (see `SO_FAR.md` for latest SHA) |
+```text
+BrandSight-AI-/
+├── app/
+│   ├── api/             # FastAPI routes and error handling
+│   ├── db/              # Database setup and demo seed
+│   ├── models/          # SQLAlchemy models
+│   ├── schemas/         # Request and response validation
+│   └── services/        # Audit, detection, analytics, citations, reports
+├── dashboard/
+│   ├── app.py           # Streamlit entry point
+│   ├── components/      # Shared dashboard components
+│   └── pages_views/     # Dashboard page implementations
+├── docs/                # Architecture, API, data and metric documentation
+├── tests/               # Unit, API and integration tests
+├── data/                # Local database location (not committed)
+├── .env.example
+├── requirements.txt
+└── README.md
+```
 
----
+## Current scope and limitations
 
-## End-to-End Demo Walkthrough
+- This is an audit and analysis tool for collected AI responses, not a live AI-search monitoring service.
+- Provider-based collection is an optional extension and is disabled by default.
+- Results depend on the queries, platforms, dates, and responses included in each audit.
+- Brand detection uses configured aliases and rule-based context patterns; ambiguous cases should be reviewed.
+- GEO/AEO recommendations are evidence-informed suggestions, not guaranteed outcomes.
+- The default SQLite database is intended for local development and demos. A persistent database should be configured before relying on a hosted deployment for long-term data storage.
 
-1. Initialize the SQLite database and optional labelled demo dataset:
-   ```powershell
-   python -m app.db.init_db --seed-demo
-   ```
-2. Launch the dashboard (`streamlit run dashboard/app.py`) or API (`uvicorn app.main:app --reload`).
-3. In **8. Audit History and Data Quality**, create a new audit, add a target brand (with canonical URL and aliases) and 2–5 competitors, and enter or CSV-import collected AI responses.
-4. In **5. Search Query Analysis**, add custom queries across the 6 intent categories, import via CSV, or load the 36 labelled `[DEMO]` queries.
-5. Click **Run Analysis Pipeline** in the sidebar (or `POST /api/v1/audits/{id}/analyze`) to run brand detection, citation extraction, metric snapshots, and recommendation generation.
-6. Inspect KPIs, competitor gaps, and cited domains across Pages 1–6; review/edit/dismiss recommendations in Page 7; and download the 4-page PDF audit report or CSV tables from Page 1 (or `/api/v1/audits/{id}/reports/pdf`).
+## Project documentation
 
----
+For implementation details, see:
 
-## Limitations & Data Provenance
-
-- **Observed sample only:** Metrics describe the collected sample (`n` responses) and do not represent universal AI platform behavior.
-- **Explicit provenance:** Every response is tagged `manual`, `api`, or `synthetic_demo`. Synthetic demo audits and responses display visible banners in the UI and exported PDF reports.
-- **No ranking guarantees:** GEO/AEO recommendations are evidence-linked hypotheses, never guarantees of future AI mentions, recommendations, or citations.
-- **No unauthorized scraping:** Manual entry and CSV import work with zero paid API keys. The optional provider adapter interface (`app/services/provider_adapter.py`) is disabled by default.
-- **Not production-deployed:** This release is a verified local/portfolio MVP using SQLite. Cloud deployment, authentication/RBAC, and live Chrome visual capture have not been performed.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Data dictionary](docs/DATA_DICTIONARY.md)
+- [Metrics methodology](docs/METRICS_METHODOLOGY.md)
+- [API guide](docs/API_GUIDE.md)
+- [Project tracker](docs/PROJECT_TRACKER.md)
 
 ---
 
-## Troubleshooting
-
-- **`ModuleNotFoundError: No module named 'app'` when running Streamlit:** Run from the project root (`streamlit run dashboard/app.py`); `dashboard/app.py` also adds the repository root to `sys.path`.
-- **SQLite database file not found:** Run `python -m app.db.init_db` to create `data/brandsight.db` and baseline AI platforms.
-- **CSV import rejects rows:** Check the row-level `errors` summary returned by the API or dashboard table. Ensure `intent_category` uses one of the 6 exact values and `provenance` is `manual`, `api`, or `synthetic_demo`.
-- **Port already in use:** Override `API_PORT` / `STREAMLIT_SERVER_PORT` in `.env` or pass `--port` / `--server.port` on the CLI.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md), [docs/METRICS_METHODOLOGY.md](docs/METRICS_METHODOLOGY.md), [docs/API_GUIDE.md](docs/API_GUIDE.md), and [docs/PROJECT_TRACKER.md](docs/PROJECT_TRACKER.md) for full technical documentation.
+Built as a hands-on project to explore AI search visibility, competitor intelligence, analytics, and practical GEO/AEO workflows.
