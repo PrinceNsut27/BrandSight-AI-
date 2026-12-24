@@ -115,7 +115,7 @@ have been run.
                                       clean-environment   
                                       walkthrough         
 
-  T18               GitHub delivery   Commit and push     In Progress
+  T18               GitHub delivery   Commit and push     Done
                                       verified work to    
                                       the existing        
                                       repository          
@@ -288,12 +288,12 @@ have been run.
 
 ### T18 --- GitHub delivery
 
--   [ ] Review `git status`.
--   [ ] Review `git diff`.
--   [ ] Run full tests.
--   [ ] Commit with meaningful message.
--   [ ] Push to existing `main` branch without force push.
--   [ ] Record commit SHA and delivery status.
+-   [x] Review `git status`.
+-   [x] Review `git diff`.
+-   [x] Run full tests.
+-   [x] Commit with meaningful message.
+-   [x] Push to existing `main` branch without force push.
+-   [x] Record commit SHA and delivery status.
 
 ## Progress log template
 

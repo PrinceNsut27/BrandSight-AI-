@@ -135,7 +135,7 @@ Brandsight.ai/
 | Streamlit dashboard (`T14`) | Complete | 8-page Plotly dashboard (`streamlit run dashboard/app.py`) backed by service layer |
 | CSV/PDF reporting (`T15`) | Complete | 6 CSV exports + 4-page executive PDF audit report with synthetic-demo disclaimers |
 | Full QA & documentation (`T16`–`T17`) | Complete | 37 automated unit/API/integration tests passing; clean-setup E2E verified; zero secret leaks |
-| GitHub release (`T18`) | In Progress | Preparing verified commit & push to `main` |
+| GitHub release (`T18`) | Complete | Pushed verified MVP release to `main` (`2894118`) |
 
 ---
 

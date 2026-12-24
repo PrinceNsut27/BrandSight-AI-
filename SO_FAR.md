@@ -175,7 +175,7 @@ TEST RESULTS: 37 passed, 0 failed, 0 warnings
 DEMO EVIDENCE: Verified full 11-step clean-setup user journey via FastAPI TestClient against isolated temp SQLite DB.
 KNOWN ISSUES: Live browser screenshots of Streamlit UI not captured; cloud deployment not performed.
 NEXT ACTION: Optional cloud deployment or live UI screenshot capture.
-COMMIT SHA: Pending commit in current release step
+COMMIT SHA: 28941189bbb0a39a850c6e8aa86fb628424bf092 (pushed cleanly to origin/main)
 ```
 
 ``` text

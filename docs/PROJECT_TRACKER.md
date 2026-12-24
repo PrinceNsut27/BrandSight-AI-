@@ -25,4 +25,4 @@
 | `T15` | Phase 14 | CSV/PDF reporting | **Done** | 6 CSV report types + 4-page executive PDF report + FastAPI export endpoints & tests |
 | `T16` | Phase 15 | Automated testing | **Done** | 37 unit, API, empty-dataset, reporting, and clean-setup E2E integration tests passing |
 | `T17` | Phase 15 | Documentation & final QA | **Done** | README walkthrough/troubleshooting, architecture/data/metrics/API docs, secret & syntax audit |
-| `T18` | Phase 16 | GitHub delivery | **In Progress** | Staging, committing, and pushing verified release to `main` |
+| `T18` | Phase 16 | GitHub delivery | **Done** | Committed and pushed to `main` (`28941189bbb0a39a850c6e8aa86fb628424bf092`) |

@@ -21,6 +21,6 @@ Phase overview: [`PROJECT_TRACKER.md`](PROJECT_TRACKER.md).
 - `T15` (CSV/PDF reporting): **Done**
 - `T16` (Automated testing): **Done**
 - `T17` (Documentation & final QA): **Done**
-- `T18` (GitHub delivery): **In Progress**
+- `T18` (GitHub delivery): **Done** (`2894118`)
 
 > Statuses are updated to **Done** only after implementation is inspected and automated verification passes.
