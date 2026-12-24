@@ -188,3 +188,87 @@ def test_ambiguous_aliases_flag_human_review_and_preserve_reviews_on_rerun(
     all_mentions = detection_service.list_mentions_for_response(db_session, resp.id)
     assert len(all_mentions) == 2
     assert any(m.competitor_id == comp2.id and m.needs_review is True for m in all_mentions)
+
+
+def test_entity_scoped_classification_audit_cases(db_session: Session) -> None:
+    """Verify each entity is classified by its own clause/relation rather than whole-sentence bleed."""
+    audit, brand, comp1, comp2, query, chatgpt = _setup_detection_fixture(db_session)
+
+    cases = [
+        (
+            "We recommend Acme Analytics over MetricPulse.",
+            {("brand", brand.id): "explicit_recommendation", ("competitor", comp1.id): "comparison"},
+        ),
+        (
+            "Acme Analytics is recommended, while MetricPulse is not recommended.",
+            {("brand", brand.id): "explicit_recommendation", ("competitor", comp1.id): "negative_or_cautionary"},
+        ),
+        (
+            "Acme Analytics is better than MetricPulse.",
+            {("brand", brand.id): "comparison", ("competitor", comp1.id): "comparison"},
+        ),
+        (
+            "Acme Analytics is mentioned but not recommended.",
+            {("brand", brand.id): "negative_or_cautionary"},
+        ),
+        (
+            "We do not recommend Acme Analytics.",
+            {("brand", brand.id): "negative_or_cautionary"},
+        ),
+    ]
+
+    for text, expected in cases:
+        resp = response_service.create_response(
+            db_session,
+            audit.id,
+            AIResponseCreate(
+                query_id=query.id,
+                platform_id=chatgpt.id,
+                response_text=text,
+                provenance="manual",
+            ),
+        )
+        mentions = detection_service.detect_mentions_for_response(db_session, resp.id)
+        actual = {(m.entity_type, m.brand_id or m.competitor_id): m.mention_type for m in mentions}
+        assert actual == expected, f"Mismatch for sentence: {text!r}"
+
+    # Multi-brand paragraph: each brand gets its own independent classification
+    paragraph = (
+        "Acme Analytics is a leading choice for mid-market teams. "
+        "MetricPulse is mentioned in older buyer guides. "
+        "However, we do not recommend InsightGrid due to poor support."
+    )
+    r_para = response_service.create_response(
+        db_session,
+        audit.id,
+        AIResponseCreate(
+            query_id=query.id,
+            platform_id=chatgpt.id,
+            response_text=paragraph,
+            provenance="manual",
+        ),
+    )
+    para_mentions = detection_service.detect_mentions_for_response(db_session, r_para.id)
+    para_map = {(m.entity_type, m.brand_id or m.competitor_id): m.mention_type for m in para_mentions}
+    assert para_map == {
+        ("brand", brand.id): "explicit_recommendation",
+        ("competitor", comp1.id): "mention",
+        ("competitor", comp2.id): "negative_or_cautionary",
+    }
+
+    # Contradictory recommendation + caution in the same clause flags human review
+    r_contra = response_service.create_response(
+        db_session,
+        audit.id,
+        AIResponseCreate(
+            query_id=query.id,
+            platform_id=chatgpt.id,
+            response_text="Acme Analytics is our top pick and recommended, but it is overpriced.",
+            provenance="manual",
+        ),
+    )
+    contra_mentions = detection_service.detect_mentions_for_response(db_session, r_contra.id)
+    assert len(contra_mentions) == 1
+    assert contra_mentions[0].mention_type == "negative_or_cautionary"
+    assert contra_mentions[0].needs_review is True
+    assert contra_mentions[0].sentiment == "mixed"

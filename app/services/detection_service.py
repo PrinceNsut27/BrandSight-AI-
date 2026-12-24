@@ -6,6 +6,10 @@ Classifies each detected brand/competitor occurrence into exactly one of:
 - ``comparison``
 - ``negative_or_cautionary``
 
+Uses clause-level, entity-scoped context analysis so each brand in a multi-brand
+sentence is classified according to its own local relationship with recommendation,
+comparison, and negation cues rather than inheriting signals from unrelated clauses.
+
 Never infers ``explicit_recommendation`` solely because a brand name appears.
 Provides explicit ``needs_review`` flags and a human-review workflow for uncertain cases.
 """
@@ -49,16 +53,30 @@ AMBIGUOUS_COMMON_WORDS = {
 }
 
 _NEGATIVE_PATTERNS = [
-    re.compile(r"\b(?:do\s+not|don't|would\s+not|wouldn't|cannot|can't|not)\s+(?:recommend|suggest|choose|pick|use)\b", re.I),
-    re.compile(r"\b(?:not\s+recommended|avoid|steers?\s+clear|be\s+careful|caution|cautionary)\b", re.I),
-    re.compile(r"\b(?:drawback|drawbacks|downside|downsides|limitation|limitations|falls?\s+short|struggles?\s+with)\b", re.I),
-    re.compile(r"\b(?:not\s+ideal|poor\s+support|overpriced|lacks?\s+key|weak\s+reporting|criticized\s+for)\b", re.I),
+    re.compile(
+        r"\b(?:do\s+not|don't|would\s+not|wouldn't|cannot|can't|not)\s+"
+        r"(?:recommend|recommended|suggest|choose|pick|use)\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:not\s+recommended|avoid|steers?\s+clear|be\s+careful|caution|cautionary)\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:drawback|drawbacks|downside|downsides|limitation|limitations|"
+        r"falls?\s+short|struggles?\s+with)\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:not\s+ideal|poor\s+support|overpriced|lacks?\s+key|weak\s+reporting|criticized\s+for)\b",
+        re.I,
+    ),
 ]
 
 _COMPARISON_PATTERNS = [
     re.compile(r"\b(?:vs\.?|versus|compared\s+to|compared\s+with|in\s+comparison|head-to-head)\b", re.I),
     re.compile(r"\b(?:better\s+than|worse\s+than|stronger\s+than|cheaper\s+than|more\s+expensive\s+than)\b", re.I),
-    re.compile(r"\b(?:alternative\s+to|alternatives\s+to|unlike|whereas|while\s+[A-Z]|on\s+the\s+other\s+hand)\b", re.I),
+    re.compile(r"\b(?:alternative\s+to|alternatives\s+to|unlike|whereas|on\s+the\s+other\s+hand)\b", re.I),
 ]
 
 _RECOMMENDATION_PATTERNS = [
@@ -67,8 +85,23 @@ _RECOMMENDATION_PATTERNS = [
     re.compile(r"\b(?:ideal\s+for|great\s+choice|strongest\s+choice|our\s+pick|go\s+with|leading\s+choice)\b", re.I),
 ]
 
-# Sentence splitter that keeps approximate character spans
+# Directional preference pattern: "recommend X over Y", "prefer X over Y", "choose X over Y"
+_PREFER_OVER_RE = re.compile(
+    r"\b(?:recommend|recommended|recommends|prefer|choose|pick)\s+(?P<preferred>[^.,;!\n]+?)\s+"
+    r"(?:over|instead\s+of|rather\s+than)\s+(?P<other>[^.,;!\n]+)",
+    re.I,
+)
+
+# Sentence splitter that keeps character spans
 _SENTENCE_RE = re.compile(r"[^.!?\n]+(?:[.!?]+|\n|$)")
+
+# Contrastive clause boundary splitter within a sentence
+# Keeps independent contrastive clauses separate: "Brand A is recommended, while Brand B is not recommended."
+_CLAUSE_SPLIT_RE = re.compile(
+    r"(?:;\s*|,\s*(?:while|whereas|although|though|however|yet)\b\s*|"
+    r"\b(?:while|whereas|although|though)\s+(?=[A-Z]))",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -106,13 +139,38 @@ def _split_sentences_with_spans(text: str) -> list[tuple[int, int, str]]:
     return spans
 
 
-def _find_sentence_for_offset(
+def _find_sentence_span_for_offset(
     sentences: list[tuple[int, int, str]], offset: int
-) -> str:
+) -> tuple[int, int, str]:
     for start, end, snippet in sentences:
         if start <= offset < end:
-            return snippet
-    return sentences[0][2] if sentences else ""
+            return start, end, snippet
+    return sentences[0] if sentences else (0, 0, "")
+
+
+def _extract_clause_for_match(sentence: str, local_offset: int) -> tuple[str, int]:
+    """Split a sentence on contrastive clause boundaries and return ``(clause, offset_in_clause)``."""
+    boundaries = [0]
+    for sep in _CLAUSE_SPLIT_RE.finditer(sentence):
+        boundaries.append(sep.start())
+        boundaries.append(sep.end())
+    boundaries.append(len(sentence))
+
+    # Build contiguous clause segments between split points
+    clauses: list[tuple[int, int]] = []
+    pos = 0
+    for sep in _CLAUSE_SPLIT_RE.finditer(sentence):
+        clauses.append((pos, sep.start()))
+        pos = sep.end()
+    clauses.append((pos, len(sentence)))
+
+    for c_start, c_end in clauses:
+        if c_start <= local_offset <= c_end:
+            raw_clause = sentence[c_start:c_end]
+            leading_ws = len(raw_clause) - len(raw_clause.lstrip())
+            return raw_clause.strip(), max(0, local_offset - c_start - leading_ws)
+
+    return sentence.strip(), max(0, local_offset)
 
 
 def _is_ambiguous_alias(alias: str) -> bool:
@@ -124,36 +182,85 @@ def _is_ambiguous_alias(alias: str) -> bool:
     return False
 
 
+def _has_positive_recommendation_outside_negation(text: str) -> bool:
+    """Return True if a recommendation cue appears without being directly negated."""
+    # Remove negated recommendation phrases before checking for positive recommendation cues
+    scrubbed = _NEGATIVE_PATTERNS[0].sub(" ", text)
+    scrubbed = re.sub(r"\bnot\s+recommended\b", " ", scrubbed, flags=re.I)
+    return any(p.search(scrubbed) for p in _RECOMMENDATION_PATTERNS)
+
+
 def classify_sentence_context(
-    sentence: str, matched_alias: str
+    sentence: str,
+    matched_alias: str,
+    *,
+    match_offset_in_sentence: int | None = None,
 ) -> tuple[str, str, float, bool]:
-    """Classify a detected entity's sentence context.
+    """Classify a detected entity using its local clause and directional context.
 
     Returns ``(mention_type, sentiment, confidence, needs_review)``.
     """
-    has_neg = any(p.search(sentence) for p in _NEGATIVE_PATTERNS)
-    has_comp = any(p.search(sentence) for p in _COMPARISON_PATTERNS)
-    has_rec = any(p.search(sentence) for p in _RECOMMENDATION_PATTERNS)
-
     ambiguous_alias = _is_ambiguous_alias(matched_alias)
+
+    # Narrow to the entity's own clause when offset is known
+    if match_offset_in_sentence is not None:
+        clause, local_offset = _extract_clause_for_match(sentence, match_offset_in_sentence)
+    else:
+        clause = sentence
+        local_offset = 0
+
+    # Check directional "recommend X over Y" pattern within the clause first
+    pref_match = _PREFER_OVER_RE.search(clause)
+    if pref_match is not None and match_offset_in_sentence is not None:
+        pref_start, pref_end = pref_match.span("preferred")
+        other_start, other_end = pref_match.span("other")
+        if pref_start <= local_offset < pref_end:
+            has_neg_here = any(p.search(clause[:pref_end]) for p in _NEGATIVE_PATTERNS)
+            if has_neg_here:
+                return (
+                    "negative_or_cautionary",
+                    "negative",
+                    0.65 if ambiguous_alias else 0.88,
+                    ambiguous_alias,
+                )
+            return (
+                "explicit_recommendation",
+                "positive",
+                0.65 if ambiguous_alias else 0.90,
+                ambiguous_alias,
+            )
+        if other_start <= local_offset < other_end:
+            # Brand B in "recommend Brand A over Brand B" is NOT recommended; it is compared
+            return (
+                "comparison",
+                "neutral",
+                0.65 if ambiguous_alias else 0.85,
+                ambiguous_alias,
+            )
+
+    has_neg = any(p.search(clause) for p in _NEGATIVE_PATTERNS)
+    has_comp = any(p.search(clause) for p in _COMPARISON_PATTERNS)
+    has_pos_rec = _has_positive_recommendation_outside_negation(clause)
+
     conflicting_signals = False
 
     if has_neg:
         mention_type = "negative_or_cautionary"
         sentiment = "negative"
-        # Mixed signal if sentence also contains positive recommendation or comparison framing
-        if has_comp:
+        # Contradictory cues in the same clause (e.g. both positive recommendation and caution,
+        # or comparison + negation in the same clause) -> flag for human review
+        if has_pos_rec or has_comp:
             conflicting_signals = True
             sentiment = "mixed"
         confidence = 0.65 if (ambiguous_alias or conflicting_signals) else 0.90
     elif has_comp:
         mention_type = "comparison"
         sentiment = "neutral"
-        if has_rec:
+        if has_pos_rec:
             conflicting_signals = True
             sentiment = "mixed"
         confidence = 0.65 if (ambiguous_alias or conflicting_signals) else 0.88
-    elif has_rec:
+    elif has_pos_rec:
         mention_type = "explicit_recommendation"
         sentiment = "positive"
         confidence = 0.65 if ambiguous_alias else 0.92
@@ -172,7 +279,6 @@ def _find_non_overlapping_matches(
     """Find all non-overlapping matches across all configured entities (longest alias wins)."""
     all_hits: list[_RawMatch] = []
     for candidate in candidates:
-        # Sort aliases longest-first so full names beat shorter aliases at the same span
         sorted_aliases = sorted(set(candidate.aliases), key=len, reverse=True)
         for alias in sorted_aliases:
             if not alias.strip():
@@ -190,7 +296,6 @@ def _find_non_overlapping_matches(
                     )
                 )
 
-    # Sort by span start asc, then span length desc so longest match claims the span
     all_hits.sort(key=lambda m: (m.start, -(m.end - m.start)))
 
     accepted: list[_RawMatch] = []
@@ -274,9 +379,15 @@ def detect_mentions_for_response(
         if (match.entity_type, match.entity_id) in preserved_entities:
             continue
 
-        sentence = _find_sentence_for_offset(sentences, match.start)
+        s_start, _s_end, sentence = _find_sentence_span_for_offset(sentences, match.start)
+        raw_slice = response.response_text[s_start : _s_end]
+        leading_ws = len(raw_slice) - len(raw_slice.lstrip())
+        local_offset = max(0, match.start - s_start - leading_ws)
+
         mention_type, sentiment, confidence, needs_review = classify_sentence_context(
-            sentence, match.matched_alias
+            sentence,
+            match.matched_alias,
+            match_offset_in_sentence=local_offset,
         )
 
         record = BrandMention(

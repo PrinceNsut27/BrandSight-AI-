@@ -5,13 +5,11 @@
 **Purpose:** Record only verified project progress. Update this document
 after every development session.
 
-> **Status timestamp note:** The repository was inspected during the
-> project-planning conversation. GitHub reported the repository as
-> public, with a zero reported size, and the contents endpoint returned
-> that the repository was empty. Re-check the live repository before
-> relying on this status; it may have changed since that inspection.
+> **Historical Baseline Note:** Section 1 below preserves the initial pre-development
+> repository inspection before coding began. For current verified implementation status,
+> see **Section 3 (Implementation Status)** and **Section 7 (Session Log)**.
 
-## 1. Verified repository status at last inspection
+## 1. Historical Pre-Development Baseline (Archived)
 
   Item                                           Verified status
   ---------------------------------------------- ---------------------------
@@ -50,15 +48,13 @@ have been implemented.
 
 ## 3. Implementation status
 
-At the last repository inspection, no application implementation could
-be verified.
+Current verified component status (updated after the Final Implementation Accuracy Audit):
 
   -----------------------------------------------------------------------
   Component                           Status
   ----------------------------------- -----------------------------------
-  Repository setup                    Local git initialized on `main` and
-                                      linked to `origin`; remote still empty
-                                      (no push performed yet)
+  Repository setup                    Done (local git on `main`, pushed to
+                                      `origin/main` without force-push)
 
   Project scaffold                    Done (modular layout, `requirements.txt`,
                                       `.env.example`, `.gitignore`, `docs/`)
@@ -114,32 +110,22 @@ be verified.
   PDF/CSV reporting                   Done (`reporting_service`: 6 CSV exports +
                                       4-page executive PDF report + API routes)
 
-  Automated tests                     Done (`pytest -v`: 37 passed, 0 failed,
-                                      unit + API + clean-setup E2E integration)
+  Automated tests                     Done (`pytest -v`: 39 passed, 0 failed —
+                                      unit, API, Streamlit AppTest, E2E)
 
-  Deployment                          Not performed (local run & GitHub release)
+  Deployment                          Not performed (local MVP & GitHub release;
+                                      not marked production-ready)
   -----------------------------------------------------------------------
 
 ## 4. Current phase
 
-**Current phase: Prompt 7 (Original Phases 15–16 — Full QA, Clean-Setup Verification & GitHub Release).**
-**Remaining:** Live browser screenshots (optional) and cloud deployment (out of MVP scope).
+**Current phase: Final Implementation Accuracy Audit COMPLETE (MVP portfolio release on `main`; not production-deployed).**
 
-Before coding, re-check: 1. Current branch and Git status. 2. Current
-repository contents. 3. Local Python version and dependencies. 4.
-Existing files or changes made since the previous inspection. 5. Any
-credentials or environment variables required (never expose or commit
-secrets).
+## 5. Remaining Optional Work
 
-## 5. Next actions
-
-1.  Open the local project folder in Antigravity/Cursor.
-2.  Connect or verify the existing GitHub remote.
-3.  Run the Phase 1 prompt from
-    `PHASE_PROMPTS/01_phase_1_repository_inspection.md`.
-4.  Review the agent's architecture and implementation plan.
-5.  Execute Phase 2 only after the inspection is complete.
-6.  Update this file and `TASKS.md` with actual outcomes.
+1.  Perform a live Chrome visual walkthrough & capture UI screenshots when Chrome DevTools is available.
+2.  Add Alembic migration scripts before introducing breaking schema changes.
+3.  Add authentication/RBAC and PostgreSQL backing before any multi-tenant cloud deployment.
 
 ## 6. Rules for updating So Far
 
@@ -155,6 +141,31 @@ secrets).
 ## 7. Session log
 
 Add newest work at the top:
+
+``` text
+DATE: 2026-12-24
+PHASE: Final Implementation Accuracy Audit
+TASK IDS: T08, T12, T14, T16, T17, T18
+FILES CHANGED:
+- Updated: app/services/detection_service.py (clause-level, entity-scoped classification + directional "recommend X over Y" handling)
+- Updated: app/services/recommendation_service.py (preserve human-reviewed recommendations without duplicate titles; apply AnalyticsFilter to negative-mention rule; attach actual citation_ids)
+- Updated: tests/unit/test_detection_engine.py, tests/unit/test_recommendation_engine.py
+- Created: tests/unit/test_dashboard_apptest.py (executes all 8 Streamlit pages + synthetic banner + empty-slice filter via streamlit.testing.v1.AppTest)
+- Updated: README.md, SO_FAR.md, docs/METRICS_METHODOLOGY.md, docs/PROJECT_TRACKER.md, docs/SO_FAR.md
+IMPLEMENTATION VERIFIED:
+- Entity-scoped classification verified on multi-brand sentences, contrastive clauses ("Brand A is recommended, while Brand B is not recommended"), directional comparisons ("recommend Brand A over Brand B"), negation, and contradictory cues (human-review flag preserved).
+- Recommendation re-analysis verified to preserve accepted/dismissed recommendations without duplicating titles and to respect active AnalyticsFilter.
+- All 8 Streamlit pages executed via Streamlit AppTest with zero exceptions, verified synthetic-demo banner and empty-filter state.
+- Live Chrome browser walkthrough attempted but blocked because `chrome_devtools` MCP is unavailable in this environment; recorded honestly.
+COMMANDS RUN:
+- pytest -v
+- py_compile across all Python files + secret/DB scan + dependency import check
+TEST RESULTS: 39 passed, 0 failed, 0 warnings
+BROWSER VERIFICATION: Automated headless execution via Streamlit AppTest passed (8/8 pages); live Chrome DevTools walkthrough unavailable in current environment.
+DEPLOYMENT STATUS: Not deployed (local/portfolio MVP only; not marked production-ready).
+KNOWN ISSUES / REMAINING WORK: Live Chrome visual screenshots, Alembic migrations, auth/RBAC, and PostgreSQL/cloud deployment.
+COMMIT SHA: See latest push on main
+```
 
 ``` text
 DATE: 2026-12-24

@@ -30,7 +30,7 @@
 
 | Metric (`metric_name`) | Formula | Numerator | Denominator | Unit | Counting Unit | Duplicate Handling |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `brand_mention_rate` | `(N_brand_resp / N_resp) * 100` | Distinct filtered responses with >= 1 `BrandMention` for target brand | Total valid filtered responses (`N_resp`) | `percentage` | `responses` | Max 1 per `(response_id, brand_id)` |
+| `brand_mention_rate` | `(N_brand_resp / N_resp) * 100` | Distinct filtered responses with >= 1 `BrandMention` for target brand (includes all 4 classes: `mention`, `explicit_recommendation`, `comparison`, `negative_or_cautionary`) | Total valid filtered responses (`N_resp`) | `percentage` | `responses` | Max 1 per `(response_id, brand_id)` |
 | `brand_recommendation_rate` | `(N_brand_rec_resp / N_resp) * 100` | Distinct filtered responses with >= 1 `BrandMention` where `mention_type = 'explicit_recommendation'` for target brand | Total valid filtered responses (`N_resp`) | `percentage` | `responses` | Max 1 per `(response_id, brand_id)` |
 | `competitor_mention_rate` | `(N_comp_resp / N_resp) * 100` | Distinct filtered responses with >= 1 `BrandMention` for competitor `C` | Total valid filtered responses (`N_resp`) | `percentage` | `responses` | Max 1 per `(response_id, competitor_id)` |
 | `share_of_ai_voice` | `(N_entity_resp / Sum_all_entities) * 100` | Distinct filtered responses where entity `E` appears | Sum of distinct response-level appearances across target brand + all active competitors in scope | `percentage` | `entity_response_appearances` | Max 1 per `(response_id, entity)` |

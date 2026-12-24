@@ -17,7 +17,7 @@
 
 ---
 
-## Planned Capabilities (MVP)
+## Implemented Capabilities (MVP)
 
 - Brand, alias, competitor, and audit management
 - Customer-intent query library across 6 intent categories
@@ -53,15 +53,19 @@
 Brandsight.ai/
 ├── app/
 │   ├── config.py           # Environment-driven settings (pydantic-settings)
+│   ├── main.py             # FastAPI application entry point & OpenAPI docs
 │   ├── db/                 # Engine, session management, DB init & demo seed
 │   ├── models/             # SQLAlchemy 2.0 ORM models (10 core tables)
-│   ├── schemas/            # Pydantic validation schemas (upcoming phases)
-│   ├── services/           # Domain & analytics services (upcoming phases)
-│   └── api/                # FastAPI routes & error handlers (upcoming phases)
-├── dashboard/              # Streamlit multi-page UI (upcoming phase)
+│   ├── schemas/            # Pydantic v2 validation & analytics schemas
+│   ├── services/           # Audit, query, response, detection, metrics, competitor, citation, recommendation & reporting services
+│   └── api/                # FastAPI REST routes & structured error handlers
+├── dashboard/
+│   ├── app.py              # Streamlit 8-page dashboard entry point
+│   ├── components/         # Shared layout, sidebar filters, provenance banners
+│   └── pages_views/        # 8 interactive Plotly analytics & setup pages
 ├── data/                   # Local SQLite database directory (gitignored *.db)
-├── docs/                   # Architecture, data dictionary, metrics & trackers
-├── tests/                  # Pytest unit, API, and integration test suite
+├── docs/                   # Architecture, data dictionary, metrics, API guide & trackers
+├── tests/                  # Pytest unit, API, AppTest, and clean-setup E2E tests
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
@@ -134,8 +138,8 @@ Brandsight.ai/
 | FastAPI backend (`T13`) | Complete | Validated REST API, pagination, structured errors, OpenAPI docs (`docs/API_GUIDE.md`) |
 | Streamlit dashboard (`T14`) | Complete | 8-page Plotly dashboard (`streamlit run dashboard/app.py`) backed by service layer |
 | CSV/PDF reporting (`T15`) | Complete | 6 CSV exports + 4-page executive PDF audit report with synthetic-demo disclaimers |
-| Full QA & documentation (`T16`–`T17`) | Complete | 37 automated unit/API/integration tests passing; clean-setup E2E verified; zero secret leaks |
-| GitHub release (`T18`) | Complete | Pushed verified MVP release to `main` (`2894118`) |
+| Full QA & accuracy audit (`T16`–`T17`) | Complete | 39 automated unit/API/AppTest/integration tests passing; entity-scoped classification & filter audits verified |
+| GitHub release (`T18`) | Complete | Pushed verified MVP release to `main` (see `SO_FAR.md` for latest SHA) |
 
 ---
 
@@ -159,6 +163,7 @@ Brandsight.ai/
 - **Explicit provenance:** Every response is tagged `manual`, `api`, or `synthetic_demo`. Synthetic demo audits and responses display visible banners in the UI and exported PDF reports.
 - **No ranking guarantees:** GEO/AEO recommendations are evidence-linked hypotheses, never guarantees of future AI mentions, recommendations, or citations.
 - **No unauthorized scraping:** Manual entry and CSV import work with zero paid API keys. The optional provider adapter interface (`app/services/provider_adapter.py`) is disabled by default.
+- **Not production-deployed:** This release is a verified local/portfolio MVP using SQLite. Cloud deployment, authentication/RBAC, and live Chrome visual capture have not been performed.
 
 ---
 

@@ -130,6 +130,15 @@ def test_recommendation_generation_review_edit_dismiss_and_export(db_session: Se
     assert edited.title in csv_out
     assert dismissed.title not in csv_out
 
+    # Re-running generate_recommendations preserves accepted/dismissed rows without duplicating titles
+    before_count = len(recommendation_service.list_recommendations(db_session, audit.id))
+    recommendation_service.generate_recommendations(db_session, audit.id, preserve_reviewed=True)
+    after_recs = recommendation_service.list_recommendations(db_session, audit.id)
+    assert len(after_recs) == before_count
+    assert any(r.id == edited.id and r.status == "accepted" for r in after_recs)
+    assert any(r.id == dismissed.id and r.status == "dismissed" for r in after_recs)
+    assert len({r.title for r in after_recs}) == len(after_recs)
+
 
 def test_recommendation_evidence_reference_validation_rejects_missing_or_cross_audit_ids(
     db_session: Session,

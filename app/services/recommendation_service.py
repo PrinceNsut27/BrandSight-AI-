@@ -20,6 +20,7 @@ from app.models.enums import PRIORITY_VALUES, RECOMMENDATION_STATUSES
 from app.schemas.analytics import AnalyticsFilter
 from app.schemas.recommendation import RecommendationCreate, RecommendationUpdate
 from app.services import citation_service, competitor_service, metrics_service
+from app.services.analytics_helpers import load_filtered_responses
 from app.services.audit_service import get_audit
 from app.services.exceptions import NotFoundError, ValidationError
 
@@ -136,14 +137,19 @@ def generate_recommendations(
     )
 
     # Clear prior unreviewed/open generated recommendations so re-runs stay idempotent
+    # and preserve human-reviewed recommendations without creating duplicate titles.
     existing_recs = session.scalars(
         select(Recommendation).where(Recommendation.audit_id == audit_id)
     ).all()
+    preserved_titles: set[str] = set()
     for rec in existing_recs:
         if preserve_reviewed and rec.status != "open":
+            preserved_titles.add(rec.title.strip().lower())
             continue
         session.delete(rec)
     session.flush()
+
+    filtered_responses = load_filtered_responses(session, audit_id, flt)
 
     sample_size = metrics_summary.sample_size
     provenance_scope = metrics_summary.provenance_scope
@@ -316,13 +322,32 @@ def generate_recommendations(
             for d in cit_report.by_domain
         )
         if not has_third_party_review:
+            actual_citation_ids = sorted(
+                {c.id for r in filtered_responses for c in r.citations if c.is_valid_url}
+            )
+            issue_msg = (
+                f"Across {sample_size} collected responses, no valid URL citations appeared at all."
+                if cit_report.total_citations == 0
+                else (
+                    f"Across {sample_size} collected responses ({cit_report.total_citations} total "
+                    "citations), no independent review directory or community domains were cited."
+                )
+            )
+            evidence_payload: dict[str, Any] = {
+                "brand_id": target_brand.id if target_brand else None,
+                "metric_snapshot": {
+                    "metric_name": "citation_frequency",
+                    "total_citations": cit_report.total_citations,
+                    "sample_size": sample_size,
+                },
+                "provenance_scope": provenance_scope,
+            }
+            if actual_citation_ids:
+                evidence_payload["citation_ids"] = actual_citation_ids
             drafts.append(
                 RecommendationCreate(
                     title="Build credible third-party and independent review presence",
-                    issue_summary=(
-                        f"Across {sample_size} collected responses ({cit_report.total_citations} total "
-                        "citations), no independent review directory or community domains were cited."
-                    ),
+                    issue_summary=issue_msg,
                     recommended_action=(
                         "Keep independent software review profiles, technical documentation, and "
                         "verified customer case studies up to date on reputable industry directories."
@@ -335,32 +360,19 @@ def generate_recommendations(
                     priority="medium" if cit_report.total_citations > 0 else "low",
                     evidence_strength=strength,
                     brand_id=target_brand.id if target_brand else None,
-                    evidence_json={
-                        "brand_id": target_brand.id if target_brand else None,
-                        "metric_snapshot": {
-                            "metric_name": "citation_frequency",
-                            "total_citations": cit_report.total_citations,
-                            "sample_size": sample_size,
-                        },
-                        "provenance_scope": provenance_scope,
-                    },
+                    evidence_json=evidence_payload,
                 )
             )
 
-    # 6. Negative or cautionary mentions observed for the target brand
+    # 6. Negative or cautionary mentions observed for the target brand (respects active filters)
     if target_brand is not None:
         neg_response_ids = sorted(
-            set(
-                session.scalars(
-                    select(BrandMention.response_id)
-                    .join(AIResponse, BrandMention.response_id == AIResponse.id)
-                    .where(
-                        AIResponse.audit_id == audit_id,
-                        BrandMention.brand_id == target_brand.id,
-                        BrandMention.mention_type == "negative_or_cautionary",
-                    )
-                ).all()
-            )
+            {
+                r.id
+                for r in filtered_responses
+                for m in r.brand_mentions
+                if m.brand_id == target_brand.id and m.mention_type == "negative_or_cautionary"
+            }
         )
         if neg_response_ids:
             drafts.append(
@@ -393,6 +405,8 @@ def generate_recommendations(
 
     created: list[Recommendation] = []
     for draft in drafts:
+        if draft.title.strip().lower() in preserved_titles:
+            continue
         created.append(create_recommendation(session, audit_id, draft))
     return created
 
